@@ -35,15 +35,23 @@ Key R dependencies are xts/zoo (time series), dplyr/tidyr, ggplot2, ncdf4, readx
 
 ## Decisions made
 
-These were settled by the maintainer during planning.
+These decisions have been settled by the maintainer during planning.
 
 1. **Same repo for both languages.** Python lives in the CRSSIO repo, not a separate one.
 2. **The R package stays at the top of the repo.** Python goes in a new top-level `python/` folder. Moving the R package into a subfolder was rejected, because `remotes::install_github("BoulderCodeHub/CRSSIO")` only works when `DESCRIPTION` is at the top of the repo, and there's no redirect for it.
 3. **`data-raw/` stays the master copy of the source data for both languages.** As in R, it's only used on the maintainer's computer to build the packaged data. Python users never read it.
+4. **NFD representation.** Store flow values in NumPy arrays with shape `(time, trace, site)`. Keep monthly and annual data separate because they have distinct time coordinates, and represent each available flow type as its own optional array. Share time indexes and trace/site labels across the arrays rather than repeating them per trace. Use pandas `PeriodIndex` values for time, with annual CY values labeled at December and WY values at September and the year type explicit.
+5. **Single-series representation.** Represent Sacramento year type and St. Vrain flow as pandas DataFrames shaped `(time, trace)`, including the one-trace case so the trace dimension stays consistent. These series do not have a site dimension.
+6. **Python API and class names.** Offer module-level functions and methods where appropriate. Keep the existing snake_case function names and use `NFD`, `CRSSNF`, and `CRSSI` as class names.
+7. **Initial Python scope.** Implement reservoir and natural-flow naming helpers, then NFD/CRSSNF/CRSSI structures and their in-memory access/manipulation functions, plus supporting modules such as Sacramento year-type calculations. Leave system-condition tables and output processing out of scope. Defer natural-flow-dependent features until a supported Python data source exists; do not assume live downloads or port a reader without a concrete need.
+8. **Python tooling.** Support Python 3.10+, use hatchling, pytest, and ruff, and leave uv optional.
+9. **Packaged data.** Generate CSV copies from `data-raw/`, cache packaged-data loads, and package Sacramento and paleo data. Use packaged Sacramento data by default while retaining an explicit option for live Sacramento retrieval.
+10. **Releases.** Version Python independently from R, use `py-v*` tags, and distribute from GitHub initially. PyPI publishing is not planned.
+11. **Documentation.** Start with a Python README and a pointer from the R README; defer a documentation site.
 
-## Recommendations agreed in discussion (confirm before relying on them)
+## Implementation recommendations
 
-These were proposed and not rejected, but the maintainer didn't explicitly sign off on all of them.
+The decisions above record the agreed direction. The details below are implementation recommendations that should be verified as the package is built.
 
 ### Repo layout
 
@@ -71,7 +79,7 @@ CRSSIO/
 - Python install: `pip install "git+https://github.com/BoulderCodeHub/CRSSIO#subdirectory=python"`
 - Use separate tag styles so the two languages can release independently, such as `v0.11.0` for R and `py-v0.1.0` for Python.
 - `python-check.yaml` should run on changes to `python/**`, `tests/shared/**` and `data-raw/*ElevationVolume.csv`. It runs `pip install ./python[test]` and then `pytest python/tests`.
-- The proposed tooling is hatchling as the build backend, pytest, ruff, and optionally uv. numpy is the only dependency to start.
+- Use hatchling as the build backend, pytest, and ruff; uv is optional. NumPy and pandas are the initial core dependencies for the selected flow-array and time-index design.
 
 ### Packaged data
 
@@ -170,32 +178,25 @@ Recommended Python design:
 
 ### Porting order
 
-1. `reservoir.py` and `names.py`, along with the repo scaffolding, data copying, shared tests and CI.
-2. `sacramento.py` and `st_vrain.py`.
-3. `nfd.py` and `crss_nf.py`, after the data structure decision below.
-4. `aggregate.py`, `ism.py` and `stats.py`.
-5. `write.py`, `create.py` and `modify.py`, tested by comparing output files with R's using `tests/trace*/` data.
-6. `crssi.py`, `sys_cond.py` and `plotting.py`, as needed.
+1. Complete the repo scaffolding, data packaging, shared tests and CI; implement `reservoir.py` and `names.py`.
+2. Prototype and test the selected array/index conventions, then implement NFD construction, accessors, selection and time alignment.
+3. Implement CRSSNF validation and the in-memory NFD transformations needed by the selected scope, including aggregation and ISM.
+4. Implement Sacramento year-type and St. Vrain calculations using packaged data or caller-provided natural-flow data.
+5. Implement CRSSI construction and invariant-preserving in-memory operations.
+6. Document the supported API and map the implemented Python functions to their R counterparts.
+
+System-condition tables and CRSS output processing are excluded from this porting plan.
 
 Keep a table that maps each R function to its Python version and port status, for example in `python/README.md`.
 
-## Open questions to settle before starting
+## Remaining implementation checks
 
-1. **Data structure for `NFD` (the biggest decision).** An `nfd` holds data by time, trace and site, for monthly/annual × intervening/total. Options:
-   - xarray: one `DataArray` per time step and flow type with `(time, trace, site)` dimensions, or one `Dataset`. This fits the data best.
-   - pandas: a DataFrame with a MultiIndex.
-   - A dict of numpy arrays with separate index arrays.
+The high-level design decisions are settled. The NFD prototype and tests should verify:
 
-   Also decide how to represent R's `yearmon`, for example a pandas `PeriodIndex` with monthly frequency, and how Python handles the `"cy"`/`"wy"` year setting. This choice affects everything from step 3 of the porting order onward.
-2. **What replaces `xts` inputs and outputs** for single series like `sac_year_type`, `st_vrain_nf` and the `xts` methods of the generics? A pandas Series or DataFrame with a monthly `PeriodIndex` is the obvious candidate.
-3. **Scope.** Should the Python version cover the whole package, or only the helpers Python users need most? Which functions do Python users actually need first? Is `sys_cond.py` needed? It depends on RWDataPlyr reading RiverWare output, so it needs a Python RiverWare reader or a separate port. Is plotting needed?
-4. **Functions vs. methods.** Offer both module-level functions with R names (`crssio.nf_to_annual(x)`) and methods (`x.to_annual()`), or only one? The plan above assumes both.
-5. **Function and class names.** Keep R function names wherever they're already snake_case. Confirm the class names `NFD`/`CRSSNF`/`CRSSI`, or choose descriptive ones.
-6. **Python version support and tooling.** Minimum Python version (3.10+ suggested), hatchling vs. another build backend, uv or not, and the ruff settings.
-7. **Data packaging.** Confirm CSV with caching. Also decide whether `sac_year_type_get()` downloads data live in Python as it does in R, or uses the packaged `sacYT` copy. Confirm how the Sacramento and paleo data get written to `python/src/crssio/data/`, probably additions to `getSysData.R` and `save_paleo_data.R`.
-8. **Versioning and releases.** Do Python versions track R versions or move independently? Confirm the `py-v*` tag style. Will the package be published to PyPI eventually, or stay GitHub-only like the R package?
-9. **Docs.** Is a README enough for now, or does the Python package need a docs site (for example mkdocs with mkdocstrings)? Should the R README point to the Python package?
-10. **Natural flow data.** R gets these through CoRiverNF. Decide where the Python version gets natural flow data when a function needs it.
+- The pandas `PeriodIndex` conventions for monthly data and annual CY/WY labels (December and September, respectively).
+- How missing periods and values are handled by selection, reindexing and aggregation, preserving R behavior where applicable.
+- Which NumPy and pandas input forms constructors accept initially, and how site/trace labels are validated.
+- Whether an optional xarray conversion is useful; xarray is not a required core dependency for the initial implementation.
 
 ## Small issues found in the R package
 
