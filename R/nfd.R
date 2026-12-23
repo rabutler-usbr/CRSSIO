@@ -204,7 +204,6 @@ new_nfd <- function(mon_int, mon_tot, ann_int, ann_tot, year)
   x <- structure(x, class = c("nfd"))
   attr(x, "year") <- year
   
-  print(x)
   invisible(x)
 }
 
@@ -217,6 +216,7 @@ as_nfd <- function(x, ...)
   UseMethod("as_nfd")
 }
 
+#' @export
 as_nfd.default <- function(x, ...)
 {
   stop("as_nfd() is not implemented for an object of class: ", class(x),
@@ -508,7 +508,7 @@ as_nfd.data.frame <- function(x, ...) {
     cat('\n')
     
     # convert to long format
-    x <- tidyr::pivot_longer(x, -c("year", "month"), names_to = "site") %>%
+    x <- tidyr::pivot_longer(x, -c("year", "month"), names_to = "site") |>
       dplyr::mutate(trace = 1)
   }
   
@@ -855,12 +855,19 @@ print.nfd <- function(x, ...)
   
   flow_space <- paste(c(ann_int, ann_tot, mon_int, mon_tot), collapse = "\n - ")
   
+  if (inherits(x, 'crss_nf')) {
+    title <- "crss_nf: CRSS Natural Flow Data\n"
+  } else {
+    title <- "nfd: Natural Flow Data\n"
+  }
+  
   cat(
-    "nfd: Natural Flow Data\n",
+    title,
     "----------------------\n",
     "n traces:", n_trace(x), "\n",
     "dates:", as.character(start(x)), "-", as.character(end(x)), "\n",
-    "flow space:\n -", flow_space
+    "flow space:\n -", flow_space, 
+    "\n"
   )
   
   invisible(x)

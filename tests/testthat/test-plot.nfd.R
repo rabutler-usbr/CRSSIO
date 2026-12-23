@@ -1,4 +1,8 @@
 library(CoRiverNF)
+
+# don't need all the constructor summaries printed
+sink('nul')
+
 x <- nfd(50, n_months = 144, n_trace = 20, n_sites = 3, flow_space = "both", 
     time_step = "both", start_yearmon = "Oct 2000", year = "wy")
 x2 <- nfd_extract(
@@ -20,8 +24,11 @@ x5 <- crss_nf(monthlyInt, flow_space = "intervening", time_step = "monthly")
 x6 <- ism(crssi(
   nfd_extract(x5, "2000/"), 
   sac_year_type_get(TRUE)["2000/"], 
+  st_vrain_nf_calc(CoRiverNF::cyAnnTot$GlenwoodSprings["2000/"]),
   scen_number = -99
 ))
+
+sink()
 
 test_that("plot.nfd() works", {
   expect_error(

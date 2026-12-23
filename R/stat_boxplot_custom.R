@@ -20,7 +20,11 @@
 #'   should be a smaller percentile than the lower hinge, and can only span the 
 #'   values from 0 to 1 (inclusive).
 #'   
+#' @param geom Available, but should only be 'boxplot'.
+#'   
 #' @inheritParams ggplot2::stat_boxplot
+#' 
+#' @importFrom vctrs vec_unique_count
 #' 
 #' @examples 
 #' 
@@ -35,7 +39,7 @@
 #' 
 #' @export
 stat_boxplot_custom <- function(mapping = NULL, data = NULL,
-                                geom = "boxplot", position = "dodge",
+                                geom = "boxplot", position = "dodge2",
                                 ...,
                                 qs = c(.05, .25, 0.5, 0.75, 0.95),
                                 na.rm = FALSE,
@@ -57,20 +61,32 @@ stat_boxplot_custom <- function(mapping = NULL, data = NULL,
     msg = "`qs` should only span values [0, 1]."
   )
   
+  # Let ggplot2 itself parse/pack the geom-side args (outlier.*, notch,
+  # staplewidth, box.*, whisker.*, etc.) by constructing a real
+  # geom_boxplot layer and borrowing its processed pieces. This avoids
+  # hardcoding the internal outlier_gp structure, which changed in
+  # ggplot2 4.0 and broke earlier versions of this function.
+  #
+  # NOTE: relies on the LayerInstance fields $geom and $geom_params. These
+  # are internal, not a documented API -- if a future ggplot2 upgrade
+  # errors here, check that these field names/structure still hold.
+  ref <- ggplot2::geom_boxplot(..., na.rm = na.rm, orientation = orientation)
+
+  params <- c(
+    list(qs = qs, na.rm = na.rm, orientation = orientation),
+    ref$geom_params
+  )
+  params <- params[!duplicated(names(params))]
+  
   ggplot2::layer(
     data = data,
     mapping = mapping,
     stat = StatBoxplotCustom,
-    geom = geom,
+    geom = ref$geom,
     position = position,
     show.legend = show.legend,
     inherit.aes = inherit.aes,
-    params = list(
-      na.rm = na.rm,
-      orientation = orientation,
-      qs = qs,
-      ...
-    )
+    params = params
   )
 }
 
@@ -81,8 +97,10 @@ stat_boxplot_custom <- function(mapping = NULL, data = NULL,
 StatBoxplotCustom <- ggplot2::ggproto("StatBoxplotCustom", ggplot2::Stat,
   required_aes = c("y|x"),
   non_missing_aes = "weight",
-  
-  setup_data = function(data, params) {
+  # either the x or y aesthetic will get dropped during
+  # statistical transformation, depending on the orientation
+  dropped_aes = c("x", "y", "weight"),
+  setup_data = function(self, data, params) {
     data <- ggplot2::flip_data(data, params$flipped_aes)
     data$x <- ggplot2:::"%||%"(data$x, 0)
     data <- ggplot2::remove_missing(
@@ -94,7 +112,7 @@ StatBoxplotCustom <- ggplot2::ggproto("StatBoxplotCustom", ggplot2::Stat,
     ggplot2::flip_data(data, params$flipped_aes)
   },
   
-  setup_params = function(data, params) {
+  setup_params = function(self, data, params) {
     params$flipped_aes <- ggplot2::has_flipped_aes(data, params, 
                                           main_is_orthogonal = TRUE,
                                           group_has_equal = TRUE,
@@ -112,7 +130,8 @@ StatBoxplotCustom <- ggplot2::ggproto("StatBoxplotCustom", ggplot2::Stat,
       (ggplot2::resolution(ggplot2:::"%||%"(data$x, 0) * 0.75))
     ) 
     
-    if (is.double(data$x) && !ggplot2:::has_groups(data) && any(data$x != data$x[1L])) {
+    if (!ggplot2:::is_mapped_discrete(data$x) && is.double(data$x) && 
+        !ggplot2:::has_groups(data) && any(data$x != data$x[1L])) {
       rlang::warn(glue::glue(
         "Continuous {flipped_names(params$flipped_aes)$x} aesthetic -- did you forget aes(group=...)?"
       ))
@@ -139,10 +158,10 @@ StatBoxplotCustom <- ggplot2::ggproto("StatBoxplotCustom", ggplot2::Stat,
     
     outliers <- (data$y < stats[1]) | (data$y > stats[5])
 
-    if (length(unique(data$x)) > 1)
+    if (vctrs::vec_unique_count(data$x) > 1)
       width <- diff(range(data$x)) * 0.9
     
-    df <- as.data.frame(as.list(stats))
+    df <- ggplot2:::data_frame0(!!!as.list(stats))
     df$outliers <- list(data$y[outliers])
     
     if (is.null(data$weight)) {

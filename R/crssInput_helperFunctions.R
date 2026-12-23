@@ -24,21 +24,21 @@ read_and_format_nf_excel <- function(iFile)
     iFile, 
     sheet = getOption("crssio.nf_sheet_name"), 
     skip = 3
-  ) %>%
+  ) |>
   # going to take a lot of trimming, etc. to get rid of all the labels we don't 
   # need for the flow matrix
     dplyr::rename_at(
       .vars = "Natural Flow And Salt Calc model Object.Slot", 
       .funs = function(x) "date"
-    ) %>%
-    dplyr::mutate_at("date", .funs = zoo::as.yearmon) %>%
+    ) |>
+    dplyr::mutate_at("date", .funs = zoo::as.yearmon) |>
     # get rid of the filler row at top, and the rows containing averages on 
     # bottom
-    dplyr::filter_at("date", dplyr::any_vars(!is.na(.))) %>%
-    dplyr::filter_at("date", dplyr::any_vars(. >= ymJan1906)) %>%
+    dplyr::filter_at("date", dplyr::any_vars(!is.na(.))) |>
+    dplyr::filter_at("date", dplyr::any_vars(. >= ymJan1906)) |>
     # should drop any columns that were renamed b/c they were empty
-    dplyr::select(-dplyr::contains(drop_chars)) %>%
-    dplyr::mutate_if(is.character, as.numeric) %>%
+    dplyr::select(-dplyr::contains(drop_chars)) |>
+    dplyr::mutate_if(is.character, as.numeric) |>
     as.data.frame()
  
   # 1. potential update the other column names
@@ -135,6 +135,40 @@ writeHydroIncrement <- function(traceNum, nYrs, startDate, folderPath){
     row.names = FALSE, 
     col.names = FALSE,
     file = file.path(folderName, getOption('crssio.hydroIncrement'))
+  )
+}
+
+#' Write the St Vrain Natural Flow data
+#' 
+#' \code{writeStVrainNF} writes out the St. Vrain natural flow type data for a
+#' single trace, given a matrix of data for all traces.
+#' 
+#' @param traceNum The trace of data to save
+#' @param svData A matrix of all traces of data
+#' @param startDate The start date of the trace file as a character. Should be
+#' in yyyy-mm-dd format, which is what RiverWare expects.
+#' @param folderPath The folder path to the directory containing the 
+#' trace folders.
+#' 
+#' @keywords internal
+#' @noRd
+
+writeStVrainNF <- function(traceNum, svData, startDate, folderPath)
+{
+  folderName <- file.path(folderPath, paste0('trace', traceNum))
+  stopifnot(dir.exists(folderName))
+  
+  tt <- matrix(c(
+    paste("start_date:", startDate, "24:00"), 
+    "units: acre-ft", 
+    as.character(svData[,traceNum])),
+    ncol = 1)
+  utils::write.table(
+    tt, 
+    quote = FALSE, 
+    row.names = FALSE, 
+    col.names = FALSE, 
+    file = file.path(folderName, getOption("crssio.StVrainSlot"))
   )
 }
 
@@ -301,8 +335,10 @@ check_nf_oFolder <- function(oFolder, overwriteFiles, calledBy)
 
 check_recordToUse <- function(recordToUse)
 {
-  if (class(recordToUse) != "yearmon")
-    stop("recordToUse must be class 'yearmon'.")
+  assert_that(
+    inherits(recordToUse, 'yearmon'), 
+    msg = "recordToUse must be class 'yearmon'."
+  )
   
   if (length(recordToUse) != 2)
     stop("recordToUse should only contain two entries, or be 'NA'.")

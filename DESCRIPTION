@@ -1,12 +1,15 @@
 Package: CRSSIO
 Title: Package to Manage the Input and Output of CRSS Data
-Version: 0.9.1
-Authors@R: 
+Version: 0.10.0
+Authors@R:c( 
     person(given = "Alan",
            family = "Butler",
            role = c("aut", "cre"),
            email = "rabutler@usbr.gov",
-           comment = c(ORCID = "0000-0002-8625-6386"))
+           comment = c(ORCID = "0000-0002-8625-6386")),
+    person(given = "Nathan", family = "Bonham", role = "ctb"),
+    person(given = "Sarah", family = "Baker", role = "ctb")
+    )
 Description: CRSSIO Provides functions to generate input files commmonly used by 
     the Colorado River Simulation System (CRSS) from publicly available data, as
     well as functions to modify these files. Figures that are commonly used to
@@ -16,15 +19,14 @@ BugReports: https://github.com/BoulderCodeHub/CRSSIO/issues
 License: CC0
 LazyData: true
 Depends: 
-    R (>= 2.10)
+    R (>= 4.1.0)
 Imports:
     assertthat,
     CoRiverNF,
     dplyr,
     grDevices,
-    ggplot2 (>= 3.3.0),
+    ggplot2 (>= 4.0.0),
     httr,
-    magrittr,
     miniUI (>= 0.1.1),
     ncdf4,
     readxl,
@@ -38,8 +40,9 @@ Imports:
     tidyr,
     tidyselect,
     tools,
-    udunits2,
+    units,
     utils,
+    vctrs,
     writexl,
     xml2,
     xts (>= 0.10.0),
@@ -54,7 +57,6 @@ Suggests:
     testthat
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.1.2
 Encoding: UTF-8
 Collate: 
     'CRSSIO.R'
@@ -92,9 +94,11 @@ Collate:
     'reindex.R'
     'sac_year_type_calc.R'
     'sac_year_type_get.R'
+    'st_vrain_nf_calc.R'
     'stat_boxplot_custom.R'
     'storage_to_elevation.R'
     'trim_helpers.R'
     'write_crssi.R'
     'write_nfd.R'
     'zzz.R'
+Config/roxygen2/version: 8.0.0

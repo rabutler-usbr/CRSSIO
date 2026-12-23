@@ -7,7 +7,7 @@
 #' internal data can be used, but it may not be up-to-date. Additionally, the 
 #' index can be obtained from paleo data. For the paleo data, the index is 
 #' created from the Sacramento Valley 4 river index volume as reconstructed in
-#' Meko et al. (2018). The WY volume is passed to [sac_year_type_calc()] to 
+#' Meko et al. (2014). The WY volume is passed to [sac_year_type_calc()] to 
 #' compute the index value.
 #' 
 #' The "crssio.sac_yt_url" option determines where the function downloads the 
@@ -20,6 +20,12 @@
 #'   from paleo data. 
 #' 
 #' @return `xts` object with 1 column.
+#' 
+#' @references Meko, D. M., Woodhouse, C. A., & Touchan, R. (2014). 
+#' Klamath/San Joaquin/Sacramento Hydroclimatic Reconstructions from Tree Rings, 
+#' Final Report to California Department of Water Resources,Agreement 
+#' 4600008850. (California Department of Water Resources, P.O. Box 942836, 
+#' Sacramento, CA 94236-0001)
 #' 
 #' @export
 sac_year_type_get <- function(internal = FALSE, paleo = FALSE)
@@ -49,9 +55,9 @@ sac_year_type_get <- function(internal = FALSE, paleo = FALSE)
   site <- xml2::read_html(site)
   
   # the html is inside the body and pre tags
-  txt <- site %>% 
-    rvest::html_nodes("body") %>%
-    rvest::html_nodes("pre") %>%
+  txt <- site |> 
+    rvest::html_nodes("body") |>
+    rvest::html_nodes("pre") |>
     rvest::html_text(trim = TRUE)
   
   # convert to one row per line
@@ -88,7 +94,7 @@ sac_year_type_get <- function(internal = FALSE, paleo = FALSE)
   t3 <- matrix(t3, ncol = length(header), byrow = TRUE)
   
   yrs <- t3[,1]
-  yrs <- zoo::as.yearmon(paste("Dec", yrs))
+  yrs <- zoo::as.yearmon(paste("Sep", yrs))
   
   # the first year type is the sacramento
   yt <- t3[,which(header == "Yr-type")[1]]

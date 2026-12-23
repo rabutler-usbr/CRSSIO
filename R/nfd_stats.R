@@ -98,26 +98,37 @@ get_nfd_stats <- function(x_df, var_mutate, vars_group)
     "skew" = "Skew"
   )
  
-  res <- x_df %>%
-    dplyr::group_by_at(vars_group) %>%
-    dplyr::arrange_at("ym") %>%
-    dplyr::mutate_at(var_mutate, list("tmp" = dplyr::lag)) %>%
-    # means, standard deviation, max, min, skew, lag-1 correlation
-    dplyr::summarise_at(
-      var_mutate,
-      list(
-        ~ mean(.), ~ stats::var(.), ~ max(.), ~ min(.), ~ skew(.),
-        ~ stats::cor(., get("tmp"), use = "complete.obs")
+  val_sym <- rlang::sym(var_mutate)
+  
+  res <- x_df |>
+    dplyr::group_by(dplyr::across(tidyselect::all_of(vars_group))) |>
+    dplyr::arrange(.data[["ym"]], .by_group = TRUE) |>
+    dplyr::mutate(tmp = dplyr::lag(!!val_sym)) |>
+    dplyr::summarise(
+      dplyr::across(
+        tidyselect::all_of(var_mutate),
+        list(
+          mean = ~ mean(.x),
+          `stats::var` = ~ stats::var(.x),
+          max = ~ max(.x),
+          min = ~ min(.x),
+          skew = ~ skew(.x)
+        ),
+        .names = "{.fn}"
+      ),
+      `stats::cor` = stats::cor(!!val_sym, .data[["tmp"]], use = "complete.obs"),
+      .groups = "drop"
+    ) |>
+    tidyr::pivot_longer(
+      cols = -tidyselect::all_of(vars_group),
+      names_to = "variable",
+      values_to = "value"
+    ) |>
+    dplyr::mutate(
+      variable = factor(
+        var_name_order[.data[["variable"]]],
+        levels = var_name_order
       )
-    ) %>%
-    tidyr::gather(
-      "variable",
-      "value",
-      tidyselect::vars_select(names(.), -tidyselect::one_of(vars_group))
-    ) %>%
-    dplyr::mutate_at(
-      "variable",
-      list(~ factor(var_name_order[.], levels = var_name_order))
     )
     
   res
@@ -186,7 +197,8 @@ nfd_stats_verify <- function(x)
 #'   
 #' @param ... Additional options passed to [ggplot2::geom_point()] and 
 #'   [ggplot2::geom_line()]. `size`, `shape`, and `color` can be overridden for
-#'   points, and `size`, `linetype`, and `color` can be overriddent for lines. 
+#'   points, and `linewidth`, `linetype`, and `color` can be overridden for 
+#'   lines. 
 #'   
 #' @return `nfdplot` object.
 #' 
@@ -234,7 +246,7 @@ nfd_stats_plot_monthly <- function(x, ref, base_units, ...)
   
   x$month <- factor(x$month, levels = mm)
   
-  gg <- ggplot(x, aes_string(x = "month", y = "value")) +
+  gg <- ggplot(x, aes(x = !!sym("month"), y = !!sym("value"))) +
     stat_boxplot_custom() +
     facet_wrap("variable", ncol = 2, scales = "free_y")
   
@@ -243,7 +255,7 @@ nfd_stats_plot_monthly <- function(x, ref, base_units, ...)
     gg <- gg +
       geom_point(
         data = ref,
-        aes_string(x = "month", y = "value"),
+        aes(x = !!sym("month"), y = !!sym("value")),
         shape = shape,
         color = color,
         size = size
@@ -274,7 +286,7 @@ nfd_stats_plot_annual <- function(x, ref, base_units, ...)
   n_trace <- length(unique(x$trace))
   year_type <- ifelse(x$year_type[1] == "cy", "Calendar Year", "Water Year")
   
-  gg <- ggplot(x, aes_string(y = "value")) +
+  gg <- ggplot(x, aes(y = !!sym("value"))) +
     stat_boxplot_custom() +
     facet_wrap("variable", ncol = 2, scales = "free_y")
   
@@ -282,7 +294,7 @@ nfd_stats_plot_annual <- function(x, ref, base_units, ...)
     gg <- gg +
       geom_point(
         data = ref,
-        aes_string(x = 0, y = "value"),
+        aes(x = 0, y = !!sym("value")),
         shape = shape,
         color = color,
         size = size
@@ -312,13 +324,15 @@ plot_ops <- function(op, type, ...)
   if (exists(op, where = args)) {
     x <- args[[op]]
   } else {
-    size <- ifelse(type == "point", 2, 1.2)
+    size <- ifelse(type == "point", 2, NA)
+    lw <- ifelse(type == 'line', 1.2, NA)
     
     defaults <- list(
       color = "#51B2FF",
       size = size,
       shape = 17,
-      linetype = 2
+      linetype = 2,
+      linewidth = lw
     )
     
     x <- defaults[[op]]
