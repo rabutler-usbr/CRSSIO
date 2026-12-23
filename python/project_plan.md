@@ -60,7 +60,7 @@ CRSSIO/
 ├── (existing R package files, unchanged)
 ├── data-raw/
 │   ├── *ElevationVolume.csv           # master copies
-│   ├── getSysData.R                   # also writes the Python data copies (see below)
+│   ├── getSysData.R                   # updates Sacramento snapshot and Python data copies
 │   └── make_shared_test_cases.R       # NEW: writes tests/shared/ from the R functions
 ├── tests/
 │   ├── testthat/                      # plus a test that reads tests/shared/
@@ -84,7 +84,7 @@ CRSSIO/
 ### Packaged data
 
 - Python can't read `.rda` files, and a pip install from a subfolder only bundles files inside `python/`. So the Python package carries its own copies of the data under `python/src/crssio/data/`. These play the role of `R/sysdata.rda` and `data/*.rda`.
-- `getSysData.R` (and `save_paleo_data.R`, for the paleo data) writes those copies, so `data-raw/` stays the only place anyone edits data. Proposed snippet for the end of `getSysData.R`:
+- `getSysData.R` (and `save_paleo_data.R`, for the paleo data) writes those copies, so `data-raw/` stays the only place anyone edits data. `getSysData.R` also refreshes `data-raw/sacramentoYearType.csv` from the Sacramento source, providing an exact sync target for the packaged Python copy. Proposed snippet for the end of `getSysData.R`:
 
   ```r
   py_dir <- file.path("python", "src", "crssio", "data", "elevation_volume")

@@ -7,6 +7,10 @@ the existing R package in this repository.
 The Python API is under development; functionality will be documented here as
 it is implemented.
 
+Sacramento year-type data are packaged for offline use by default. To request
+the current data from the California Data Exchange Center, call
+`crssio.sac_year_type_get(live=True)`.
+
 ## Requirements
 
 Python 3.10 or later.

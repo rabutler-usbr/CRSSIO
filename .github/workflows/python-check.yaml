@@ -9,6 +9,13 @@ on:
       - 'python/**'
       - 'tests/shared/**'
       - 'data-raw/*ElevationVolume.csv'
+      - 'data-raw/meko2017.csv'
+      - 'data-raw/woodhouse_leesB.csv'
+      - 'data-raw/sacrementoData.txt'
+      - 'data-raw/sacramentoYearType.csv'
+      - 'data-raw/sacramentofourupdate.txt'
+      - 'data-raw/getSysData.R'
+      - 'data-raw/save_paleo_data.R'
       - '.github/workflows/python-check.yaml'
   pull_request:
     branches:
@@ -17,6 +24,13 @@ on:
       - 'python/**'
       - 'tests/shared/**'
       - 'data-raw/*ElevationVolume.csv'
+      - 'data-raw/meko2017.csv'
+      - 'data-raw/woodhouse_leesB.csv'
+      - 'data-raw/sacrementoData.txt'
+      - 'data-raw/sacramentoYearType.csv'
+      - 'data-raw/sacramentofourupdate.txt'
+      - 'data-raw/getSysData.R'
+      - 'data-raw/save_paleo_data.R'
       - '.github/workflows/python-check.yaml'
 
 jobs:
